@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LaptopRadar — Price Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:       #080c14;
+  --surface:  #0d1424;
+  --card:     #111827;
+  --border:   #1e2d45;
+  --accent:   #3b82f6;
+  --accent2:  #8b5cf6;
+  --green:    #10b981;
+  --red:      #ef4444;
+  --yellow:   #f59e0b;
+  --text:     #f1f5f9;
+  --muted:    #64748b;
+  --subtle:   #1e293b;
+  --hp:       #0096d6;
+  --dell:     #007db8;
+  --lenovo:   #e2231a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* LAYOUT */
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.main{overflow-y:auto;height:100vh}
+
+/* SIDEBAR */
+.logo{padding:24px 20px 20px;border-bottom:1px solid var(--border)}
+.logo-mark{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo-text{font-size:16px;font-weight:700;letter-spacing:-0.3px}
+.logo-sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+nav{flex:1;padding:12px 0;overflow-y:auto}
+.nav-section{padding:8px 16px 4px;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;color:var(--muted);font-size:13.5px;font-weight:500;transition:all .15s;border-left:2px solid transparent;margin:1px 0}
+.nav-item:hover{color:var(--text);background:rgba(59,130,246,.06)}
+.nav-item.active{color:var(--accent);background:rgba(59,130,246,.1);border-left-color:var(--accent)}
+.nav-item .icon{font-size:16px;width:20px;text-align:center}
+
+.scrape-btn{margin:12px 14px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:white;padding:11px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;display:flex;align-items:center;gap:8px;justify-content:center;transition:opacity .2s}
+.scrape-btn:hover{opacity:.9}
+.scrape-btn:disabled{opacity:.5;cursor:not-allowed}
+.scrape-btn .spin{animation:spin 1s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.last-update{padding:12px 16px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);line-height:1.5}
+
+/* HEADER */
+.header{padding:20px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:10}
+.page-title{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.page-sub{font-size:13px;color:var(--muted);margin-top:2px}
+.header-right{display:flex;align-items:center;gap:10px}
+.badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;background:rgba(59,130,246,.15);color:var(--accent)}
+
+/* PAGES */
+.page{display:none;padding:24px 28px}
+.page.active{display:block}
+
+/* STAT CARDS */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.stat-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.stat-value{font-size:28px;font-weight:700;letter-spacing:-1px;font-family:'JetBrains Mono',monospace}
+.stat-change{font-size:12px;margin-top:4px}
+.stat-change.up{color:var(--green)}
+.stat-change.down{color:var(--red)}
+.stat-change.neutral{color:var(--muted)}
+
+/* CHARTS ROW */
+.charts-row{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:24px}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
+.chart-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.chart-title span{color:var(--text)}
+canvas{max-height:200px}
+
+/* BRAND PILLS */
+.brand-pills{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.brand-pill{padding:7px 16px;border-radius:20px;border:1px solid var(--border);cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;background:transparent;color:var(--muted);font-family:inherit}
+.brand-pill:hover{border-color:var(--accent);color:var(--accent)}
+.brand-pill.active{background:var(--accent);border-color:var(--accent);color:white}
+.brand-pill.hp.active{background:var(--hp);border-color:var(--hp)}
+.brand-pill.dell.active{background:var(--dell);border-color:var(--dell)}
+.brand-pill.lenovo.active{background:var(--lenovo);border-color:var(--lenovo)}
+
+/* FILTERS */
+.filters-bar{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:20px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.filter-group{display:flex;flex-direction:column;gap:5px;min-width:120px}
+.filter-group label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+select,input{background:var(--subtle);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:7px;font-size:13px;font-family:inherit;outline:none;transition:border .15s}
+select:focus,input:focus{border-color:var(--accent)}
+select option{background:var(--card)}
+.filter-btn{padding:8px 18px;background:var(--accent);border:none;color:white;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;transition:opacity .2s;height:36px}
+.filter-btn:hover{opacity:.9}
+.filter-btn.secondary{background:var(--subtle);color:var(--muted)}
+
+/* LAPTOP GRID */
+.laptops-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.laptop-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;cursor:pointer;transition:all .2s;position:relative}
+.laptop-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 24px rgba(59,130,246,.15)}
+.laptop-brand{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.laptop-brand.HP{color:var(--hp)}
+.laptop-brand.Dell{color:var(--dell)}
+.laptop-brand.Lenovo{color:var(--lenovo)}
+.laptop-name{font-size:13.5px;font-weight:600;line-height:1.4;margin-bottom:10px;color:var(--text)}
+.laptop-specs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.spec-tag{padding:3px 8px;background:var(--subtle);border-radius:5px;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.laptop-price-row{display:flex;align-items:flex-end;justify-content:space-between}
+.laptop-price{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--green)}
+.laptop-price span{font-size:13px;color:var(--muted)}
+.trend-badge{padding:4px 8px;border-radius:6px;font-size:11px;font-weight:600}
+.trend-badge.falling{background:rgba(16,185,129,.15);color:var(--green)}
+.trend-badge.rising{background:rgba(239,68,68,.15);color:var(--red)}
+.trend-badge.stable{background:rgba(100,116,139,.15);color:var(--muted)}
+.sources-row{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.source-tag{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;background:rgba(59,130,246,.1);color:var(--accent)}
+
+/* DETAIL MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto}
+.modal-header{padding:24px 24px 0;display:flex;justify-content:space-between;align-items:flex-start}
+.modal-close{background:var(--subtle);border:none;color:var(--muted);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center}
+.modal-body{padding:20px 24px 24px}
+.price-sources{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.price-source-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center}
+.price-source-name{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.price-source-price{font-size:24px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--green)}
+.buy-btn{display:block;margin-top:8px;padding:6px;background:var(--accent);color:white;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;text-align:center}
+.trend-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.trend-stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+.trend-stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.trend-stat-value{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.chart-container{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin:16px 0}
+#modalChart{max-height:220px}
+
+/* TABLE */
+.table-wrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{padding:12px 16px;text-align:left;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)}
+td{padding:12px 16px;font-size:13px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(59,130,246,.04)}
+.pill{padding:3px 9px;border-radius:12px;font-size:11px;font-weight:600}
+.pill.green{background:rgba(16,185,129,.15);color:var(--green)}
+.pill.red{background:rgba(239,68,68,.15);color:var(--red)}
+.pill.yellow{background:rgba(245,158,11,.15);color:var(--yellow)}
+.pill.blue{background:rgba(59,130,246,.15);color:var(--accent)}
+
+/* FORMS */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.form-group input,.form-group select{padding:10px 14px;border-radius:8px}
+.btn{padding:11px 20px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;transition:all .15s}
+.btn-primary{background:var(--accent);color:white}
+.btn-primary:hover{opacity:.9}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-sm{padding:6px 12px;font-size:11px;border-radius:6px}
+
+/* ALERTS FORM CARD */
+.form-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:20px}
+.form-card h3{font-size:14px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+/* PORTFOLIO */
+.portfolio-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.margin-bar{height:6px;background:var(--subtle);border-radius:3px;margin-top:8px;overflow:hidden}
+.margin-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),#34d399);transition:width .5s}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-icon{font-size:40px;margin-bottom:12px}
+.empty h3{font-size:16px;font-weight:600;color:var(--text);margin-bottom:6px}
+.empty p{font-size:13px}
+
+/* LOADING */
+.loading{text-align:center;padding:60px;color:var(--muted)}
+.loading .dots{display:inline-flex;gap:6px}
+.loading .dot{width:8px;height:8px;background:var(--accent);border-radius:50%;animation:bounce .8s ease-in-out infinite}
+.loading .dot:nth-child(2){animation-delay:.15s}
+.loading .dot:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+/* TOAST */
+.toast-container{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 18px;border-radius:10px;font-size:13px;font-weight:500;animation:slideIn .3s ease;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:300px}
+.toast.success{background:#064e3b;border:1px solid #065f46;color:#6ee7b7}
+.toast.error{background:#450a0a;border:1px solid #7f1d1d;color:#fca5a5}
+.toast.info{background:#1e3a5f;border:1px solid #1e40af;color:#93c5fd}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* PRICE CHANGE HIGHLIGHT */
+.price-at-low{color:var(--green);font-weight:700}
+.price-at-high{color:var(--red)}
+
+/* SECTION HEADER */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-title{font-size:15px;font-weight:600}
+.result-count{font-size:12px;color:var(--muted);background:var(--subtle);padding:4px 10px;border-radius:12px}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .charts-row{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+  .portfolio-summary{grid-template-columns:1fr}
+}
+@media(max-width:500px){
+  .stats-grid{grid-template-columns:1fr}
+  .page{padding:16px}
+  .header{padding:14px 16px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">
+      <div class="logo-icon">📡</div>
+      <div>
+        <div class="logo-text">LaptopRadar</div>
+        <div class="logo-sub">Price Intelligence</div>
+      </div>
+    </div>
+  </div>
+
+  <nav>
+    <div class="nav-section">Menu</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="icon">📊</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('explore')">
+      <span class="icon">🔍</span> Explore Prices
+    </div>
+    <div class="nav-item" onclick="showPage('trends')">
+      <span class="icon">📈</span> Price Trends
+    </div>
+    <div class="nav-section">Tools</div>
+    <div class="nav-item" onclick="showPage('alerts')">
+      <span class="icon">🔔</span> Alerts
+    </div>
+    <div class="nav-item" onclick="showPage('portfolio')">
+      <span class="icon">💼</span> My Portfolio
+    </div>
+  </nav>
+
+  <button class="scrape-btn" id="scrapeBtn" onclick="triggerScrape()">
+    <span id="scrapeIcon">🔄</span> Refresh Prices
+  </button>
+  <div class="last-update" id="lastUpdate">Last update: —</div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+  <!-- ── DASHBOARD ── -->
+  <div id="page-dashboard" class="page active">
+    <div class="header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">HP · Dell · Lenovo price overview</div>
+      </div>
+      <div class="header-right">
+        <span class="badge" id="liveStatusBadge">● Live</span>
+      </div>
+    </div>
+
+    <div style="padding:24px 28px">
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div class="stat-label">Total Laptops</div><div class="stat-value" id="statTotal">—</div><div class="stat-change neutral" id="statBrands">HP · Dell · Lenovo</div></div>
+        <div class="stat-card"><div class="stat-label">Prices Tracked</div><div class="stat-value" id="statPrices">—</div><div class="stat-change neutral">Smartprix + Flipkart</div></div>
+        <div class="stat-card"><div class="stat-label">Price Drops</div><div class="stat-value" id="statDrops" style="color:var(--green)">—</div><div class="stat-change up">This week</div></div>
+        <div class="stat-card"><div class="stat-label">Active Alerts</div><div class="stat-value" id="statAlerts">—</div><div class="stat-change neutral" id="statAlertsEmail">configured</div></div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title"><span>Price Band Distribution</span></div>
+          <canvas id="bandChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title"><span>Laptops by Brand</span></div>
+          <canvas id="brandChart"></canvas>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Best Deals Right Now</div>
+        <div class="result-count" id="dealsCount">loading...</div>
+      </div>
+      <div class="laptops-grid" id="dealsGrid">
+        <div class="loading"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── EXPLORE ── -->
+  <div id="page-explore" class="page">
+    <div class="header">
+      <div>
+        <div class="page-title">Explore Prices</div>
+        <div class="page-sub">Filter, compare and find the best rates</div>
+      </div>
+    </div>
+    <div style="padding:24px 28px">
+
+      <div class="brand-pills">
+        <button class="brand-pill active" data-brand="all" onclick="setBrand(this,'all')">All Brands</button>
+        <button class="brand-pill hp" data-brand="HP" onclick="setBrand(this,'HP')">HP</button>
+        <button class="brand-pill dell" data-brand="Dell" onclick="setBrand(this,'Dell')">Dell</button>
+        <button class="brand-pill lenovo" data-brand="Lenovo" onclick="setBrand(this,'Lenovo')">Lenovo</button>
+      </div>
+
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>Processor</label>
+          <select id="fProcessor" onchange="applyFilters()">
+            <option value="">All</option>
+            <option>Core i3</option><option>Core i5</option><option>Core i7</option><option>Core i9</option>
+            <option>Core Ultra</option><option>Ryzen 3</option><option>Ryzen 5</option><option>Ryzen 7</option><option>Ryzen 9</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>RAM</label>
+          <select id="fRam" onchange="applyFilters()">
+            <option value="">All</option>
+            <option value="4">4 GB</option><option value="8">8 GB</option>
+            <option value="16">16 GB</option><option value="32">32 GB</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Storage</label>
+          <select id="fStorage" onchange="applyFilters()">
+            <option value="">All</option>
+            <option value="256">256 GB</option><option value="512">512 GB</option>
+            <option value="1024">1 TB</option><option value="2048">2 TB</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Price Band</label>
+          <select id="fPriceBand" onchange="applyFilters()">
+            <option value="">All</option>
+            <option value="0,20000">Under ₹20K</option>
+            <option value="20000,30000">₹20K – ₹30K</option>
+            <option value="30000,40000">₹30K – ₹40K</option>
+            <option value="40000,60000">₹40K – ₹60K</option>
+            <option value="60000,80000">₹60K – ₹80K</option>
+            <option value="80000,999999">Above ₹80K</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Search</label>
+          <input type="text" id="fSearch" placeholder="name, model..." oninput="debounceFilter()" style="width:160px">
+        </div>
+        <button class="filter-btn secondary" onclick="clearFilters()">Clear</button>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Results</div>
+        <div class="result-count" id="exploreCount">—</div>
+      </div>
+      <div class="laptops-grid" id="exploreGrid">
+        <div class="loading"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TRENDS ── -->
+  <div id="page-trends" class="page">
+    <div class="header">
+      <div>
+        <div class="page-title">Price Trends</div>
+        <div class="page-sub">1-year price history and buy signals</div>
+      </div>
+    </div>
+    <div style="padding:24px 28px">
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>Brand</label>
+          <select id="tBrand" onchange="loadTrends()">
+            <option value="">All</option>
+            <option>HP</option><option>Dell</option><option>Lenovo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Processor</label>
+          <select id="tProcessor" onchange="loadTrends()">
+            <option value="">All</option>
+            <option>Core i3</option><option>Core i5</option><option>Core i7</option>
+            <option>Ryzen 5</option><option>Ryzen 7</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Show</label>
+          <select id="tTrend" onchange="loadTrends()">
+            <option value="">All</option>
+            <option value="falling">📉 Price Falling</option>
+            <option value="stable">➡️ Stable</option>
+            <option value="rising">📈 Price Rising</option>
+          </select>
+        </div>
+      </div>
+      <div id="trendsGrid" class="laptops-grid">
+        <div class="loading"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ALERTS ── -->
+  <div id="page-alerts" class="page">
+    <div class="header">
+      <div>
+        <div class="page-title">Price Alerts</div>
+        <div class="page-sub">Get notified by email when prices drop</div>
+      </div>
+    </div>
+    <div style="padding:24px 28px">
+      <div class="form-card">
+        <h3>🔔 Create New Alert</h3>
+        <div class="form-grid">
+          <div class="form-group"><label>Your Email</label><input type="email" id="aEmail" placeholder="you@example.com"></div>
+          <div class="form-group"><label>Alert Label</label><input type="text" id="aLabel" placeholder="e.g. HP i5 for client"></div>
+          <div class="form-group"><label>Brand</label>
+            <select id="aBrand"><option value="">Any Brand</option><option>HP</option><option>Dell</option><option>Lenovo</option></select>
+          </div>
+          <div class="form-group"><label>Processor</label>
+            <select id="aProcessor"><option value="">Any</option><option>Core i3</option><option>Core i5</option><option>Core i7</option><option>Core i9</option><option>Ryzen 5</option><option>Ryzen 7</option></select>
+          </div>
+          <div class="form-group"><label>RAM (GB)</label>
+            <select id="aRam"><option value="">Any</option><option value="4">4 GB</option><option value="8">8 GB</option><option value="16">16 GB</option><option value="32">32 GB</option></select>
+          </div>
+          <div class="form-group"><label>Storage (GB)</label>
+            <select id="aStorage"><option value="">Any</option><option value="256">256 GB</option><option value="512">512 GB</option><option value="1024">1 TB</option></select>
+          </div>
+          <div class="form-group"><label>Alert Me When Price ≤ (₹)</label><input type="number" id="aMaxPrice" placeholder="e.g. 45000"></div>
+        </div>
+        <button class="btn btn-primary" onclick="createAlert()">Create Alert</button>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Active Alerts</div>
+        <div class="result-count" id="alertsCount">0 alerts</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Label</th><th>Criteria</th><th>Target Price</th><th>Email</th><th>Last Triggered</th><th></th></tr></thead>
+          <tbody id="alertsTable"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px">No alerts yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PORTFOLIO ── -->
+  <div id="page-portfolio" class="page">
+    <div class="header">
+      <div>
+        <div class="page-title">My Portfolio</div>
+        <div class="page-sub">Stock tracker with market margin analysis</div>
+      </div>
+    </div>
+    <div style="padding:24px 28px">
+
+      <div class="portfolio-summary" id="portfolioSummary" style="display:none">
+        <div class="stat-card"><div class="stat-label">Total Invested</div><div class="stat-value" id="pInvested">—</div><div class="stat-change neutral">at cost price</div></div>
+        <div class="stat-card"><div class="stat-label">Market Value</div><div class="stat-value" id="pMarket">—</div><div class="stat-change neutral">current best price</div></div>
+        <div class="stat-card"><div class="stat-label">Total Margin</div><div class="stat-value" id="pMargin">—</div><div class="stat-change" id="pMarginChange">overall</div></div>
+      </div>
+
+      <div class="form-card">
+        <h3>➕ Add / Update Stock</h3>
+        <div class="form-grid">
+          <div class="form-group"><label>Brand</label>
+            <select id="pBrand"><option value="">Select</option><option>HP</option><option>Dell</option><option>Lenovo</option></select>
+          </div>
+          <div class="form-group"><label>Model Label</label><input type="text" id="pLabel" placeholder="e.g. HP i5 16GB 512GB Pavilion"></div>
+          <div class="form-group"><label>Your Cost Price (₹)</label><input type="number" id="pCost" placeholder="e.g. 48000"></div>
+          <div class="form-group"><label>Quantity in Stock</label><input type="number" id="pQty" placeholder="e.g. 5" min="0"></div>
+          <div class="form-group" style="grid-column:1/-1"><label>Notes</label><input type="text" id="pNotes" placeholder="optional notes..."></div>
+        </div>
+        <button class="btn btn-primary" onclick="addPortfolio()">Add to Portfolio</button>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Stock Items</div>
+        <div class="result-count" id="portfolioCount">0 items</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Brand</th><th>Cost Price</th><th>Market Price</th><th>Margin</th><th>Qty</th><th>Signal</th><th></th></tr></thead>
+          <tbody id="portfolioTable"><tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">No items yet. Add your stock above.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- LAPTOP DETAIL MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="laptop-brand" id="mBrand" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px"></div>
+        <div style="font-size:17px;font-weight:700" id="mName"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="laptop-specs" id="mSpecs" style="margin:12px 0"></div>
+      <div class="price-sources" id="mPrices"></div>
+      <div class="trend-stats" id="mTrendStats"></div>
+      <div class="chart-container">
+        <div class="chart-title" style="font-size:12px;color:var(--muted)">1 Year Price History</div>
+        <canvas id="modalChart"></canvas>
+      </div>
+      <div style="margin-top:12px;padding:12px;background:var(--card);border-radius:8px;font-size:13px;display:flex;gap:10px;align-items:center" id="mBuySignal"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const API = '';
+let charts = {};
+let currentBrand = 'all';
+let filterTimer = null;
+let modalChart = null;
+
+// ─── NAVIGATION ──────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(name === 'dashboard' ? 'dashboard' :
+        name === 'explore' ? 'explore' : name === 'trends' ? 'trend' :
+        name === 'alerts' ? 'alert' : 'portfolio')) {
+      n.classList.add('active');
+    }
+  });
+  if (name === 'explore') loadExplore();
+  if (name === 'trends') loadTrends();
+  if (name === 'alerts') loadAlerts();
+  if (name === 'portfolio') loadPortfolio();
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+// ─── FORMAT ───────────────────────────────────────────────────────────────────
+function fmt(n) { return n ? '₹' + Number(n).toLocaleString('en-IN') : '—'; }
+function fmtNum(n) { return n ? Number(n).toLocaleString('en-IN') : '—'; }
+function trendIcon(t) {
+  if (t === 'falling') return '📉';
+  if (t === 'rising') return '📈';
+  return '➡️';
+}
+function priceBadgeClass(current, min, max) {
+  if (!min || !max) return 'stable';
+  const range = max - min;
+  if (range === 0) return 'stable';
+  const pos = (current - min) / range;
+  if (pos <= 0.25) return 'falling';
+  if (pos >= 0.75) return 'rising';
+  return 'stable';
+}
+
+// ─── LAPTOP CARD ─────────────────────────────────────────────────────────────
+function laptopCard(l) {
+  const trend = l.trend || 'stable';
+  const tIcon = trendIcon(trend);
+  const specs = [
+    l.processor ? `${l.processor}${l.processor_gen ? ' '+l.processor_gen : ''}` : null,
+    l.ram ? `${l.ram}GB RAM` : null,
+    l.storage ? (l.storage >= 1024 ? `${l.storage/1024}TB` : `${l.storage}GB`) + ' SSD' : null,
+  ].filter(Boolean);
+
+  const sources = (l.sources || '').split(',').filter(Boolean);
+  const posClass = l.min_1yr && l.max_1yr ? priceBadgeClass(l.best_price, l.min_1yr, l.max_1yr) : 'stable';
+
+  return `
+  <div class="laptop-card" onclick="openModal(${l.id})">
+    <div class="laptop-brand ${l.brand}">${l.brand || ''}</div>
+    <div class="laptop-name">${l.name || 'Unknown'}</div>
+    <div class="laptop-specs">
+      ${specs.map(s => `<span class="spec-tag">${s}</span>`).join('')}
+    </div>
+    <div class="laptop-price-row">
+      <div>
+        <div class="laptop-price ${posClass === 'falling' ? 'price-at-low' : ''}">${fmt(l.best_price)}</div>
+        ${l.min_1yr ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">1yr low: ${fmt(l.min_1yr)}</div>` : ''}
+      </div>
+      <span class="trend-badge ${trend}">${tIcon} ${trend.charAt(0).toUpperCase()+trend.slice(1)}</span>
+    </div>
+    ${sources.length ? `<div class="sources-row">${sources.map(s => `<span class="source-tag">${s}</span>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const res = await fetch(`${API}/api/dashboard`);
+    const data = await res.json();
+
+    document.getElementById('statTotal').textContent = fmtNum(data.total_laptops);
+    document.getElementById('statPrices').textContent = fmtNum(data.total_prices);
+    document.getElementById('statDrops').textContent = data.price_drops_7d || '0';
+
+    if (data.last_scrape) {
+      const d = new Date(data.last_scrape.finished_at || data.last_scrape.started_at);
+      document.getElementById('lastUpdate').textContent =
+        'Last update:\n' + d.toLocaleString('en-IN', {dateStyle:'short', timeStyle:'short'});
+      if (data.last_scrape.status === 'running') {
+        document.getElementById('liveStatusBadge').textContent = '⟳ Scraping...';
+      }
+    }
+
+    // Brand counts
+    const bc = data.brand_counts || {};
+    document.getElementById('statBrands').textContent =
+      `HP:${bc.HP||0} · Dell:${bc.Dell||0} · Lenovo:${bc.Lenovo||0}`;
+
+    // Load alerts count
+    try {
+      const ar = await fetch(`${API}/api/alerts`);
+      const ad = await ar.json();
+      document.getElementById('statAlerts').textContent = (ad.alerts || []).length;
+    } catch {}
+
+    // Price bands chart
+    const bands = data.price_bands || {};
+    const bandLabels = ['<₹20K','₹20-30K','₹30-40K','₹40-60K','₹60-80K','>₹80K'];
+    const bandValues = [bands.under_20k||0, bands['20_30k']||0, bands['30_40k']||0,
+                        bands['40_60k']||0, bands['60_80k']||0, bands.above_80k||0];
+    renderBandChart(bandLabels, bandValues);
+
+    // Brand chart
+    renderBrandChart(bc);
+
+    // Best deals
+    const lr = await fetch(`${API}/api/laptops?max_price=60000`);
+    const ld = await lr.json();
+    const laptops = (ld.laptops || []).slice(0, 8);
+    document.getElementById('dealsCount').textContent = `${laptops.length} deals`;
+    document.getElementById('dealsGrid').innerHTML = laptops.length
+      ? laptops.map(laptopCard).join('')
+      : '<div class="empty"><div class="empty-icon">🔍</div><h3>No data yet</h3><p>Click "Refresh Prices" to start</p></div>';
+
+  } catch (e) {
+    console.error('Dashboard error:', e);
+    toast('Could not load dashboard', 'error');
+  }
+}
+
+function renderBandChart(labels, values) {
+  if (charts.band) charts.band.destroy();
+  const ctx = document.getElementById('bandChart').getContext('2d');
+  charts.band = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: ['#3b82f6','#6366f1','#8b5cf6','#a78bfa','#c4b5fd','#ddd6fe'],
+        borderRadius: 6, borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#1e2d45' }, ticks: { color: '#64748b', font: { size: 11 } } },
+        y: { grid: { color: '#1e2d45' }, ticks: { color: '#64748b', font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderBrandChart(bc) {
+  if (charts.brand) charts.brand.destroy();
+  const ctx = document.getElementById('brandChart').getContext('2d');
+  charts.brand = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['HP', 'Dell', 'Lenovo'],
+      datasets: [{ data: [bc.HP||0, bc.Dell||0, bc.Lenovo||0],
+        backgroundColor: ['#0096d6','#007db8','#e2231a'],
+        borderColor: '#111827', borderWidth: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 14, font: { size: 12 } } }
+      },
+      cutout: '65%'
+    }
+  });
+}
+
+// ─── EXPLORE ──────────────────────────────────────────────────────────────────
+function setBrand(el, brand) {
+  document.querySelectorAll('.brand-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  currentBrand = brand;
+  applyFilters();
+}
+
+function applyFilters() {
+  loadExplore();
+}
+
+function debounceFilter() {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(loadExplore, 400);
+}
+
+function clearFilters() {
+  document.getElementById('fProcessor').value = '';
+  document.getElementById('fRam').value = '';
+  document.getElementById('fStorage').value = '';
+  document.getElementById('fPriceBand').value = '';
+  document.getElementById('fSearch').value = '';
+  currentBrand = 'all';
+  document.querySelectorAll('.brand-pill').forEach(p => p.classList.remove('active'));
+  document.querySelector('.brand-pill[data-brand="all"]').classList.add('active');
+  loadExplore();
+}
+
+async function loadExplore() {
+  const grid = document.getElementById('exploreGrid');
+  grid.innerHTML = '<div class="loading"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>';
+
+  const params = new URLSearchParams();
+  if (currentBrand && currentBrand !== 'all') params.set('brand', currentBrand);
+  const proc = document.getElementById('fProcessor')?.value;
+  if (proc) params.set('processor', proc);
+  const ram = document.getElementById('fRam')?.value;
+  if (ram) params.set('ram', ram);
+  const storage = document.getElementById('fStorage')?.value;
+  if (storage) params.set('storage', storage);
+  const band = document.getElementById('fPriceBand')?.value;
+  if (band) { const [mn, mx] = band.split(','); params.set('min_price', mn); params.set('max_price', mx); }
+  const search = document.getElementById('fSearch')?.value;
+  if (search) params.set('search', search);
+
+  try {
+    const res = await fetch(`${API}/api/laptops?${params}`);
+    const data = await res.json();
+    const laptops = data.laptops || [];
+    document.getElementById('exploreCount').textContent = `${laptops.length} results`;
+    grid.innerHTML = laptops.length
+      ? laptops.map(laptopCard).join('')
+      : '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">🔍</div><h3>No results</h3><p>Try adjusting your filters</p></div>';
+  } catch (e) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">⚠️</div><h3>Error loading</h3><p>Check your connection</p></div>';
+  }
+}
+
+// ─── TRENDS ───────────────────────────────────────────────────────────────────
+async function loadTrends() {
+  const grid = document.getElementById('trendsGrid');
+  grid.innerHTML = '<div class="loading"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>';
+
+  const params = new URLSearchParams();
+  const brand = document.getElementById('tBrand')?.value;
+  if (brand) params.set('brand', brand);
+  const proc = document.getElementById('tProcessor')?.value;
+  if (proc) params.set('processor', proc);
+
+  try {
+    const res = await fetch(`${API}/api/laptops?${params}`);
+    const data = await res.json();
+    let laptops = data.laptops || [];
+
+    const trendFilter = document.getElementById('tTrend')?.value;
+    if (trendFilter) laptops = laptops.filter(l => l.trend === trendFilter);
+
+    grid.innerHTML = laptops.length
+      ? laptops.map(l => {
+          const posLabel = l.min_1yr && l.max_1yr && l.best_price
+            ? Math.round(((l.best_price - l.min_1yr) / (l.max_1yr - l.min_1yr || 1)) * 100)
+            : null;
+          return `
+          <div class="laptop-card" onclick="openModal(${l.id})">
+            <div class="laptop-brand ${l.brand}">${l.brand}</div>
+            <div class="laptop-name">${l.name}</div>
+            <div style="display:flex;gap:8px;align-items:center;margin:10px 0">
+              <span class="trend-badge ${l.trend || 'stable'}">${trendIcon(l.trend)} ${(l.trend||'stable').charAt(0).toUpperCase()+(l.trend||'stable').slice(1)}</span>
+              ${posLabel !== null ? `<span style="font-size:11px;color:var(--muted)">${posLabel}% of 1yr range</span>` : ''}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
+              <div style="text-align:center;background:var(--subtle);border-radius:7px;padding:8px">
+                <div style="font-size:10px;color:var(--muted);margin-bottom:3px">CURRENT</div>
+                <div style="font-size:14px;font-weight:700;color:var(--green);font-family:'JetBrains Mono',monospace">${fmt(l.best_price)}</div>
+              </div>
+              <div style="text-align:center;background:var(--subtle);border-radius:7px;padding:8px">
+                <div style="font-size:10px;color:var(--muted);margin-bottom:3px">1YR LOW</div>
+                <div style="font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace">${fmt(l.min_1yr)}</div>
+              </div>
+              <div style="text-align:center;background:var(--subtle);border-radius:7px;padding:8px">
+                <div style="font-size:10px;color:var(--muted);margin-bottom:3px">1YR HIGH</div>
+                <div style="font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace">${fmt(l.max_1yr)}</div>
+              </div>
+            </div>
+            ${posLabel !== null ? `
+            <div class="margin-bar" style="margin-top:10px">
+              <div class="margin-fill" style="width:${posLabel}%;background:${posLabel<=25?'var(--green)':posLabel>=75?'var(--red)':'var(--yellow)'}"></div>
+            </div>` : ''}
+          </div>`;
+        }).join('')
+      : '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📈</div><h3>No trend data</h3><p>Refresh prices to build history</p></div>';
+  } catch (e) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">⚠️</div><h3>Error</h3></div>';
+  }
+}
+
+// ─── MODAL ────────────────────────────────────────────────────────────────────
+async function openModal(id) {
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('mName').textContent = 'Loading...';
+  document.getElementById('mBrand').textContent = '';
+  document.getElementById('mSpecs').innerHTML = '';
+  document.getElementById('mPrices').innerHTML = '';
+  document.getElementById('mTrendStats').innerHTML = '';
+  document.getElementById('mBuySignal').innerHTML = '';
+  if (modalChart) { modalChart.destroy(); modalChart = null; }
+
+  try {
+    const res = await fetch(`${API}/api/laptops/${id}`);
+    const data = await res.json();
+    const l = data.laptop || {};
+    const prices = data.prices || [];
+    const history = data.history || [];
+    const trend = data.trend || {};
+
+    document.getElementById('mName').textContent = l.name || '—';
+    document.getElementById('mBrand').textContent = l.brand || '';
+    document.getElementById('mBrand').className = `laptop-brand ${l.brand}`;
+
+    const specs = [
+      l.processor ? `${l.processor} ${l.processor_gen||''}`.trim() : null,
+      l.ram ? `${l.ram}GB RAM` : null,
+      l.storage ? (l.storage >= 1024 ? `${l.storage/1024}TB` : `${l.storage}GB`) + ' SSD' : null,
+    ].filter(Boolean);
+    document.getElementById('mSpecs').innerHTML = specs.map(s => `<span class="spec-tag">${s}</span>`).join('');
+
+    // Prices
+    document.getElementById('mPrices').innerHTML = prices.length
+      ? prices.map(p => `
+        <div class="price-source-card">
+          <div class="price-source-name">${p.source}</div>
+          <div class="price-source-price">${fmt(p.price)}</div>
+          ${p.url ? `<a href="${p.url}" target="_blank" class="buy-btn">View on ${p.source} →</a>` : ''}
+        </div>`).join('')
+      : '<p style="color:var(--muted);font-size:13px">No price data</p>';
+
+    // Trend stats
+    if (trend.min_1yr) {
+      const pos = trend.max_1yr > trend.min_1yr
+        ? Math.round(((prices[0]?.price||0) - trend.min_1yr) / (trend.max_1yr - trend.min_1yr) * 100)
+        : 50;
+      document.getElementById('mTrendStats').innerHTML = `
+        <div class="trend-stat"><div class="trend-stat-label">1yr Low</div><div class="trend-stat-value" style="color:var(--green)">${fmt(trend.min_1yr)}</div></div>
+        <div class="trend-stat"><div class="trend-stat-label">1yr Avg</div><div class="trend-stat-value">${fmt(trend.avg_1yr)}</div></div>
+        <div class="trend-stat"><div class="trend-stat-label">1yr High</div><div class="trend-stat-value" style="color:var(--red)">${fmt(trend.max_1yr)}</div></div>
+      `;
+
+      const signal = pos <= 20
+        ? { icon: '🟢', text: 'Great time to buy — price near 1yr low', color: 'var(--green)' }
+        : pos >= 80
+        ? { icon: '🔴', text: 'Price near 1yr high — wait for better deal', color: 'var(--red)' }
+        : { icon: '🟡', text: 'Price in mid-range — monitor for drops', color: 'var(--yellow)' };
+      document.getElementById('mBuySignal').innerHTML = `
+        <span style="font-size:20px">${signal.icon}</span>
+        <span style="color:${signal.color};font-weight:600;font-size:13px">${signal.text}</span>`;
+    }
+
+    // Chart
+    if (history.length > 0) {
+      const byDate = {};
+      history.forEach(h => {
+        if (!byDate[h.date] || h.price < byDate[h.date]) byDate[h.date] = h.price;
+      });
+      const dates = Object.keys(byDate).sort();
+      const vals  = dates.map(d => byDate[d]);
+
+      const ctx = document.getElementById('modalChart').getContext('2d');
+      modalChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: dates.map(d => {
+            const dt = new Date(d);
+            return dt.toLocaleDateString('en-IN', {month:'short', day:'numeric'});
+          }),
+          datasets: [{
+            data: vals,
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59,130,246,0.08)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: true,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => '₹' + ctx.raw.toLocaleString('en-IN')
+              }
+            }
+          },
+          scales: {
+            x: { grid: { color: '#1e2d45' }, ticks: { color: '#64748b', font: { size: 10 }, maxTicksLimit: 8 } },
+            y: {
+              grid: { color: '#1e2d45' }, ticks: { color: '#64748b', font: { size: 10 },
+              callback: v => '₹' + (v/1000).toFixed(0) + 'K' }
+            }
+          }
+        }
+      });
+    }
+  } catch (e) {
+    document.getElementById('mName').textContent = 'Error loading details';
+  }
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+// ─── SCRAPE ───────────────────────────────────────────────────────────────────
+async function triggerScrape() {
+  const btn = document.getElementById('scrapeBtn');
+  const icon = document.getElementById('scrapeIcon');
+  btn.disabled = true;
+  icon.className = 'spin';
+  icon.textContent = '⟳';
+  toast('Refreshing prices... this takes 2-3 minutes', 'info');
+
+  try {
+    const res = await fetch(`${API}/api/scrape`, { method: 'POST' });
+    const data = await res.json();
+    if (data.status === 'already_running') {
+      toast('Already scraping, please wait...', 'info');
+      pollScrapeStatus();
+    } else {
+      toast('Scrape started! Data will update shortly.', 'success');
+      pollScrapeStatus();
+    }
+  } catch (e) {
+    toast('Failed to start scrape', 'error');
+    btn.disabled = false;
+    icon.textContent = '🔄';
+    icon.className = '';
+  }
+}
+
+async function pollScrapeStatus() {
+  const btn = document.getElementById('scrapeBtn');
+  const icon = document.getElementById('scrapeIcon');
+  const check = async () => {
+    try {
+      const res = await fetch(`${API}/api/scrape/status`);
+      const data = await res.json();
+      if (data.running) {
+        setTimeout(check, 5000);
+      } else {
+        btn.disabled = false;
+        icon.textContent = '🔄';
+        icon.className = '';
+        toast('Prices updated!', 'success');
+        loadDashboard();
+      }
+    } catch {
+      btn.disabled = false;
+      icon.textContent = '🔄';
+      icon.className = '';
+    }
+  };
+  setTimeout(check, 5000);
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  try {
+    const res = await fetch(`${API}/api/alerts`);
+    const data = await res.json();
+    const alerts = data.alerts || [];
+    document.getElementById('alertsCount').textContent = `${alerts.length} alert${alerts.length !== 1 ? 's' : ''}`;
+    const tbody = document.getElementById('alertsTable');
+    tbody.innerHTML = alerts.length ? alerts.map(a => `
+      <tr>
+        <td>${a.label || '—'}</td>
+        <td>
+          ${a.brand ? `<span class="pill blue">${a.brand}</span> ` : ''}
+          ${a.processor ? `<span class="pill blue">${a.processor}</span> ` : ''}
+          ${a.ram ? `<span class="pill blue">${a.ram}GB RAM</span> ` : ''}
+          ${a.storage ? `<span class="pill blue">${a.storage >= 1024 ? a.storage/1024+'TB' : a.storage+'GB'}</span>` : ''}
+          ${!a.brand && !a.processor && !a.ram && !a.storage ? '<span style="color:var(--muted)">Any</span>' : ''}
+        </td>
+        <td><span class="pill green">≤ ${fmt(a.max_price)}</span></td>
+        <td style="color:var(--muted);font-size:12px">${a.email}</td>
+        <td style="color:var(--muted);font-size:12px">${a.last_triggered ? new Date(a.last_triggered).toLocaleDateString('en-IN') : 'Never'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteAlert(${a.id})">Delete</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px">No alerts yet</td></tr>';
+  } catch (e) {
+    toast('Could not load alerts', 'error');
+  }
+}
+
+async function createAlert() {
+  const email    = document.getElementById('aEmail').value.trim();
+  const maxPrice = parseInt(document.getElementById('aMaxPrice').value);
+  if (!email || !maxPrice) { toast('Email and target price are required', 'error'); return; }
+
+  const body = {
+    email,
+    brand:      document.getElementById('aBrand').value || null,
+    processor:  document.getElementById('aProcessor').value || null,
+    ram:        parseInt(document.getElementById('aRam').value) || null,
+    storage:    parseInt(document.getElementById('aStorage').value) || null,
+    max_price:  maxPrice,
+    label:      document.getElementById('aLabel').value || '',
+  };
+
+  try {
+    const res = await fetch(`${API}/api/alerts`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.ok) {
+      toast('Alert created!', 'success');
+      ['aEmail','aLabel','aMaxPrice'].forEach(id => document.getElementById(id).value = '');
+      ['aBrand','aProcessor','aRam','aStorage'].forEach(id => document.getElementById(id).value = '');
+      loadAlerts();
+    } else {
+      toast('Failed to create alert', 'error');
+    }
+  } catch (e) {
+    toast('Error creating alert', 'error');
+  }
+}
+
+async function deleteAlert(id) {
+  if (!confirm('Delete this alert?')) return;
+  try {
+    await fetch(`${API}/api/alerts/${id}`, { method: 'DELETE' });
+    toast('Alert deleted', 'success');
+    loadAlerts();
+  } catch (e) {
+    toast('Error deleting alert', 'error');
+  }
+}
+
+// ─── PORTFOLIO ────────────────────────────────────────────────────────────────
+async function loadPortfolio() {
+  try {
+    const res = await fetch(`${API}/api/portfolio`);
+    const data = await res.json();
+    const items = data.items || [];
+
+    document.getElementById('portfolioCount').textContent = `${items.length} item${items.length !== 1 ? 's' : ''}`;
+
+    if (items.length > 0) {
+      document.getElementById('portfolioSummary').style.display = 'grid';
+      document.getElementById('pInvested').textContent = fmt(data.total_invested);
+      document.getElementById('pMarket').textContent = fmt(data.total_market);
+      const margin = data.total_margin || 0;
+      document.getElementById('pMargin').textContent = fmt(Math.abs(margin));
+      document.getElementById('pMargin').style.color = margin >= 0 ? 'var(--green)' : 'var(--red)';
+      const pct = data.total_invested ? ((margin / data.total_invested) * 100).toFixed(1) : 0;
+      document.getElementById('pMarginChange').textContent = `${margin >= 0 ? '+' : '-'}${Math.abs(pct)}% overall`;
+      document.getElementById('pMarginChange').className = `stat-change ${margin >= 0 ? 'up' : 'down'}`;
+    } else {
+      document.getElementById('portfolioSummary').style.display = 'none';
+    }
+
+    const tbody = document.getElementById('portfolioTable');
+    tbody.innerHTML = items.length ? items.map(item => {
+      const hasMarket = item.market_price != null;
+      const marginPct = item.margin_pct;
+      const signal = !hasMarket ? '—'
+        : marginPct > 15 ? `<span class="pill green">🟢 Strong</span>`
+        : marginPct > 5  ? `<span class="pill yellow">🟡 Moderate</span>`
+        : marginPct >= 0 ? `<span class="pill">🔵 Low</span>`
+        : `<span class="pill red">🔴 Loss</span>`;
+
+      return `
+      <tr>
+        <td><div style="font-weight:600;font-size:13px">${item.label}</div>${item.notes ? `<div style="color:var(--muted);font-size:11px;margin-top:2px">${item.notes}</div>` : ''}</td>
+        <td><span class="laptop-brand ${item.brand}" style="font-size:11px;font-weight:700">${item.brand||'—'}</span></td>
+        <td style="font-family:'JetBrains Mono',monospace;color:var(--muted)">${fmt(item.cost_price)}</td>
+        <td style="font-family:'JetBrains Mono',monospace;color:var(--green)">${hasMarket ? fmt(item.market_price) : '<span style="color:var(--muted)">—</span>'}</td>
+        <td>${hasMarket ? `<span style="color:${(item.margin||0)>=0?'var(--green)':'var(--red)'};font-family:\'JetBrains Mono\',monospace;font-weight:600">${(item.margin||0)>=0?'+':''}${fmt(item.margin)} <span style="font-size:11px">(${marginPct||0}%)</span></span>` : '<span style="color:var(--muted)">—</span>'}</td>
+        <td><span class="pill blue">${item.quantity||0}</span></td>
+        <td>${signal}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deletePortfolioItem('${item.config_key}')">Remove</button></td>
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">No items yet</td></tr>';
+  } catch (e) {
+    toast('Could not load portfolio', 'error');
+  }
+}
+
+async function addPortfolio() {
+  const brand  = document.getElementById('pBrand').value;
+  const label  = document.getElementById('pLabel').value.trim();
+  const cost   = parseInt(document.getElementById('pCost').value);
+  const qty    = parseInt(document.getElementById('pQty').value) || 0;
+  const notes  = document.getElementById('pNotes').value;
+
+  if (!label || !cost) { toast('Label and cost price are required', 'error'); return; }
+
+  const configKey = `${brand||'any'}_${label.toLowerCase().replace(/[^a-z0-9]/g,'_').substring(0,30)}_${Date.now()}`;
+
+  try {
+    const res = await fetch(`${API}/api/portfolio`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config_key: configKey, brand, label, cost_price: cost, quantity: qty, notes })
+    });
+    if (res.ok) {
+      toast('Added to portfolio!', 'success');
+      ['pLabel','pCost','pQty','pNotes'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('pBrand').value = '';
+      loadPortfolio();
+    } else {
+      toast('Failed to add', 'error');
+    }
+  } catch (e) {
+    toast('Error adding portfolio item', 'error');
+  }
+}
+
+async function deletePortfolioItem(key) {
+  if (!confirm('Remove this item from portfolio?')) return;
+  try {
+    await fetch(`${API}/api/portfolio/${encodeURIComponent(key)}`, { method: 'DELETE' });
+    toast('Removed from portfolio', 'success');
+    loadPortfolio();
+  } catch (e) {
+    toast('Error removing item', 'error');
+  }
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadDashboard();
+});
+</script>
+</body>
+</html>
